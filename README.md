@@ -24,4 +24,22 @@ All parameters are kept in `src/nacebel_classifier/config.py`, each one annotate
 
 ## Data
 
-No data is included. Download the full KBO Open Data snapshot from FOD Economie and place it under `data/`.
+No data is included. Place under `data/`:
+
+- the full **KBO Open Data** snapshot (FOD Economie);
+- the **NACE Rev. 2.1 explanatory notes** as Excel, exported from ShowVoc (Publications Office of the EU), for sections to classes;
+- the **NACEBEL 2025 explanatory notes** in Dutch (Statbel, PDF), for the Belgian subclasses.
+
+## Usage
+
+```
+nacebel load-kbo data/<KboOpenData folder>
+nacebel population
+nacebel link --pass 1
+nacebel link --pass 2
+nacebel extract
+nacebel summarize            # needs Ollama with qwen2.5:7b-instruct
+nacebel anchors --showvoc data/<notes>.xlsx --statbel data/<nacebel>.pdf
+nacebel embed
+nacebel classify
+```

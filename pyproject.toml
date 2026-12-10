@@ -16,7 +16,10 @@ dependencies = [
     "lxml",
     "langdetect",
     "ollama",
-    "sentence-transformers",
+    "torch",
+    "transformers",
+    "openpyxl",
+    "pymupdf",
     "numpy",
     "pandas",
 ]

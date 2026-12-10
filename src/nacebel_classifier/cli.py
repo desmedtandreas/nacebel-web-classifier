@@ -53,6 +53,37 @@ def _cmd_summarize(args: argparse.Namespace) -> None:
     run(args.db, CONFIG.summarize, args.limit, args.ollama_host)
 
 
+def _cmd_anchors(args: argparse.Namespace) -> None:
+    from nacebel_classifier.embed.anchors import build_anchors, store_anchors
+
+    with sqlite3.connect(args.db) as conn:
+        counts = store_anchors(conn, build_anchors(Path(args.showvoc), Path(args.statbel)))
+    for level, n in counts.items():
+        print(f"{level:<10}{n:>6}")
+
+
+def _cmd_embed(args: argparse.Namespace) -> None:
+    from nacebel_classifier.embed.encode import (
+        BgeM3Encoder,
+        embed_anchors,
+        embed_summaries,
+    )
+
+    encoder = BgeM3Encoder(CONFIG.embed.model)
+    with sqlite3.connect(args.db) as conn:
+        if not args.summaries_only:
+            print("anchors:", embed_anchors(conn, encoder))
+        print("summaries embedded:", embed_summaries(conn, encoder))
+
+
+def _cmd_classify(args: argparse.Namespace) -> None:
+    from nacebel_classifier.classify.nearest import classify_all
+
+    with sqlite3.connect(args.db) as conn:
+        n = classify_all(conn, max(CONFIG.classify.top_k))
+    print(f"classified {n:,} companies at {len(CONFIG.embed.levels)} levels")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nacebel", description=__doc__)
     parser.add_argument("--db", default=str(CONFIG.register.db_path), help="KBO SQLite database")
@@ -80,6 +111,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, help="process at most this many companies")
     p.add_argument("--ollama-host", help="Ollama address, default http://localhost:11434")
     p.set_defaults(func=_cmd_summarize)
+
+    p = sub.add_parser("anchors", help="build NACEBEL 2025 anchor texts at five levels (Ch. 5.5)")
+    p.add_argument("--showvoc", required=True, help="NACE Rev. 2.1 explanatory notes, Excel export from ShowVoc")
+    p.add_argument("--statbel", required=True, help="Statbel NACEBEL 2025 explanatory notes (Dutch PDF)")
+    p.set_defaults(func=_cmd_anchors)
+
+    p = sub.add_parser("embed", help="embed anchors and summaries with bge-m3 (Ch. 5.5)")
+    p.add_argument("--summaries-only", action="store_true", help="anchors are already embedded")
+    p.set_defaults(func=_cmd_embed)
+
+    p = sub.add_parser("classify", help="nearest anchor per level, top-k (Ch. 5.6)")
+    p.set_defaults(func=_cmd_classify)
 
     return parser
 
