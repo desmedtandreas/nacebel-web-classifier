@@ -65,7 +65,9 @@ class ExtractionConfig:
     max_page_bytes: int = 3 * 1024 * 1024     # 5.3.3.1
     browser_wait_s: float = 2.0               # domcontentloaded + fixed wait
     browser_timeout_s: float = 20.0           # Listing 5.3
-    http_timeout_s: float = 20.0              # not stated in the thesis
+    http_timeout_s: float = 10.0              # not stated in the thesis; July code used 10 s
+    http_concurrency: int = 100               # July code: 100
+    browser_concurrency: int = 8              # July code: 8 pages rendered side by side
 
 
 # --- 5.4: LLM summarisation ---------------------------------------------------

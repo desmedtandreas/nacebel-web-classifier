@@ -41,6 +41,12 @@ def _cmd_link(args: argparse.Namespace) -> None:
     run(args.db, args.pass_no, CONFIG.linking, args.limit)
 
 
+def _cmd_extract(args: argparse.Namespace) -> None:
+    from nacebel_classifier.extraction.runner import run
+
+    run(args.db, CONFIG.extraction, CONFIG.linking.user_agent, args.limit, use_browser=not args.no_browser)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nacebel", description=__doc__)
     parser.add_argument("--db", default=str(CONFIG.register.db_path), help="KBO SQLite database")
@@ -58,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="1 = candidates on fixed paths, 2 = page discovery on unconfirmed hosts")
     p.add_argument("--limit", type=int, help="process at most this many enterprises (for trial runs)")
     p.set_defaults(func=_cmd_link)
+
+    p = sub.add_parser("extract", help="retrieve homepages and extract text (Ch. 5.3)")
+    p.add_argument("--limit", type=int, help="process at most this many websites (for trial runs)")
+    p.add_argument("--no-browser", action="store_true", help="skip the headless-browser fallback")
+    p.set_defaults(func=_cmd_extract)
 
     return parser
 
