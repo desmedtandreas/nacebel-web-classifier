@@ -40,6 +40,11 @@ class LinkingConfig:
     schemes: tuple[str, ...] = ("https", "http")
     max_crawl_delay_s: float = 5.0            # host abandoned above this
     min_interval_per_host_s: float = 1.0      # 1 in flight per host, >= 1 s apart
+    request_timeout_s: float = 5.0            # not stated in the thesis; July code used 5 s
+    max_page_bytes: int = 3 * 1024 * 1024     # same cap as extraction (5.3.3.1)
+    dns_lifetime_s: float = 5.0               # not stated in the thesis
+    request_concurrency: int = 300            # open requests overall (July code: 300)
+    enterprise_concurrency: int = 200         # enterprises processed side by side
     # 5.2.3.2: page discovery
     page_type_priority: tuple[str, ...] = ("terms", "privacy", "about", "contact")
     max_discovered_pages: int = 4

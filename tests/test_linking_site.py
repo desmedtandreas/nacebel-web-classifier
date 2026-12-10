@@ -1,0 +1,95 @@
+"""End-to-end check of both passes against a small local website."""
+
+import asyncio
+from dataclasses import replace
+
+from aiohttp import web
+
+from nacebel_classifier.config import LinkingConfig
+from nacebel_classifier.linking.candidates import Candidate, Source
+from nacebel_classifier.linking.facts import EnterpriseFacts
+from nacebel_classifier.linking.net import DnsStatus, Fetcher, make_session
+from nacebel_classifier.linking.pipeline import Linker, Route
+from nacebel_classifier.linking.verify import Evidence, Verifier
+
+NUMBER = "0123.456.789"
+
+PAGES = {
+    "/": '<a href="/nl/juridische-info">Algemene voorwaarden</a><a href="/geheim">Privacy</a>',
+    "/contact": "Mail ons gerust.",
+    "/nl/juridische-info": f"Ondernemingsnummer BE {NUMBER}",
+    "/geheim": f"BTW {NUMBER}",
+    "/robots.txt": "User-agent: *\nDisallow: /geheim\n",
+}
+
+
+class FakeDns:
+    async def lookup(self, host: str) -> str:
+        return DnsStatus.NXDOMAIN if host.startswith("www.") else DnsStatus.OK
+
+
+async def _serve() -> tuple[web.AppRunner, str]:
+    async def handler(request: web.Request) -> web.Response:
+        body = PAGES.get(request.path)
+        if body is None:
+            return web.Response(status=404)
+        return web.Response(text=body, content_type="text/plain" if request.path.endswith(".txt") else "text/html")
+
+    app = web.Application()
+    app.router.add_get("/{tail:.*}", handler)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    port = site._server.sockets[0].getsockname()[1]
+    return runner, f"127.0.0.1:{port}"
+
+
+async def _scenario() -> None:
+    runner, host = await _serve()
+    cfg = replace(LinkingConfig(), schemes=("http",), min_interval_per_host_s=0.0)
+    verifier = Verifier.for_enterprise(EnterpriseFacts(number=NUMBER))
+    try:
+        async with make_session(cfg) as session:
+            linker = Linker(Fetcher(session, cfg, 10), FakeDns(), cfg)
+
+            first = await linker.first_pass("E1", [Candidate(host, Source.NAME)], verifier)
+            assert first.confirmation is None
+            content = [h for h in first.hosts if h.content_scheme]
+            assert [(h.host, h.content_scheme) for h in content] == [(host, "http")]
+            assert {(p, o) for _, _, p, o in first.evaluations} == {("", "content"), ("/contact", "content")}
+
+            second = await linker.second_pass("E1", [(host, "http", Source.NAME)], verifier)
+            c = second.confirmation
+            assert c is not None
+            assert (c.route, c.page_type, c.evidence) == (Route.LINK_SCORED, "terms", Evidence.ENTERPRISE_NUMBER)
+            assert c.url.endswith("/nl/juridische-info")
+    finally:
+        await runner.cleanup()
+
+
+async def _robots_scenario() -> None:
+    """A page refused by robots.txt is logged as a refusal and never requested."""
+    original = PAGES["/"]
+    PAGES["/"] = '<a href="/geheim">Privacy</a>'
+    runner, host = await _serve()
+    cfg = replace(LinkingConfig(), schemes=("http",), min_interval_per_host_s=0.0)
+    verifier = Verifier.for_enterprise(EnterpriseFacts(number=NUMBER))
+    try:
+        async with make_session(cfg) as session:
+            linker = Linker(Fetcher(session, cfg, 10), FakeDns(), cfg)
+            out = await linker.second_pass("E1", [(host, "http", Source.NAME)], verifier)
+            assert out.confirmation is None
+            assert (host, "http", "/geheim") in out.refusals
+            assert all(path != "/geheim" for _, _, path, _ in out.evaluations)
+    finally:
+        PAGES["/"] = original
+        await runner.cleanup()
+
+
+def test_two_passes_against_local_site() -> None:
+    asyncio.run(_scenario())
+
+
+def test_robots_refusal_is_logged() -> None:
+    asyncio.run(_robots_scenario())

@@ -35,6 +35,12 @@ def _cmd_population(args: argparse.Namespace) -> None:
         print("matches thesis (extract 424)" if ok else f"differs from thesis: expected {expected}")
 
 
+def _cmd_link(args: argparse.Namespace) -> None:
+    from nacebel_classifier.linking.runner import run
+
+    run(args.db, args.pass_no, CONFIG.linking, args.limit)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nacebel", description=__doc__)
     parser.add_argument("--db", default=str(CONFIG.register.db_path), help="KBO SQLite database")
@@ -46,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("population", help="build study population and reference label (Ch. 4.4)")
     p.set_defaults(func=_cmd_population)
+
+    p = sub.add_parser("link", help="link enterprises to their website (Ch. 5.2)")
+    p.add_argument("--pass", dest="pass_no", type=int, choices=(1, 2), required=True,
+                   help="1 = candidates on fixed paths, 2 = page discovery on unconfirmed hosts")
+    p.add_argument("--limit", type=int, help="process at most this many enterprises (for trial runs)")
+    p.set_defaults(func=_cmd_link)
 
     return parser
 
