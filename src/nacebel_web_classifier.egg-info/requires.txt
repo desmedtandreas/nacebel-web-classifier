@@ -5,13 +5,22 @@ trafilatura
 beautifulsoup4
 lxml
 langdetect
+numpy
+openpyxl
+pymupdf
+
+[all]
 ollama
 torch
 transformers
-openpyxl
-pymupdf
-numpy
 
 [dev]
 pytest
 ruff
+
+[embed]
+torch
+transformers
+
+[llm]
+ollama

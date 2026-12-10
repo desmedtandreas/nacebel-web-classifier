@@ -3,6 +3,7 @@ pyproject.toml
 src/nacebel_classifier/__init__.py
 src/nacebel_classifier/cli.py
 src/nacebel_classifier/config.py
+src/nacebel_classifier/resources.py
 src/nacebel_classifier/classify/__init__.py
 src/nacebel_classifier/classify/nearest.py
 src/nacebel_classifier/embed/__init__.py

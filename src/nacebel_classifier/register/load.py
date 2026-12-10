@@ -23,6 +23,10 @@ KBO_FILES: dict[str, str] = {
     "code": "code.csv",
 }
 
+# meta.csv holds the extract number and snapshot date. It is loaded when present,
+# so `population` can tell which snapshot it is working on.
+META_FILE = "meta.csv"
+
 INDEXES: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_enterprise_number ON enterprise(EnterpriseNumber)",
     "CREATE INDEX IF NOT EXISTS idx_establishment_enterprise ON establishment(EnterpriseNumber)",
@@ -82,7 +86,17 @@ def load_snapshot(snapshot_dir: Path, db_path: Path) -> dict[str, int]:
         conn.execute("PRAGMA synchronous = OFF")
         for table, filename in KBO_FILES.items():
             counts[table] = load_table(conn, table, snapshot_dir / filename)
+        if (snapshot_dir / META_FILE).exists():
+            counts["meta"] = load_table(conn, "meta", snapshot_dir / META_FILE)
         for statement in INDEXES:
             conn.execute(statement)
         conn.commit()
     return counts
+
+
+def snapshot_info(conn: sqlite3.Connection) -> dict[str, str]:
+    """Return the snapshot metadata (ExtractNumber, SnapshotDate, ...), empty if unknown."""
+    try:
+        return dict(conn.execute("SELECT Variable, Value FROM meta").fetchall())
+    except sqlite3.OperationalError:
+        return {}

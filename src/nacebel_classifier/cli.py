@@ -19,21 +19,27 @@ def _cmd_load_kbo(args: argparse.Namespace) -> None:
 
 def _cmd_population(args: argparse.Namespace) -> None:
     from nacebel_classifier.register import population as pop
+    from nacebel_classifier.register.load import snapshot_info
 
     with sqlite3.connect(args.db) as conn:
         pop.build_population(conn, CONFIG.register)
         pop.build_reference_label(conn, CONFIG.register)
         summary = pop.summarize(conn)
+        info = snapshot_info(conn)
 
     print(f"population   {summary.population:>10,}")
     for form, n in sorted(summary.by_legal_form.items()):
         print(f"  form {form}  {n:>10,}")
     print(f"labelled     {summary.labelled:>10,}")
-    if CONFIG.register.extract_number == 424:
+    extract = info.get("ExtractNumber")
+    print(f"snapshot     extract {extract or '?'}, {info.get('SnapshotDate', 'date unknown')}")
+    if extract == "424":
         expected = pop.EXPECTED_EXTRACT_424
         ok = (summary.population, summary.labelled) == (expected["population"], expected["labelled"])
         print("matches the thesis figures for extract 424" if ok else
-              f"differs from the thesis figures for extract 424 {expected} (normal with another extract)")
+              f"differs from the thesis figures for extract 424 {expected}")
+    else:
+        print("the thesis used extract 424 (17 July 2026): figures will differ")
 
 
 def _cmd_link(args: argparse.Namespace) -> None:

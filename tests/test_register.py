@@ -2,7 +2,7 @@ import sqlite3
 from pathlib import Path
 
 from nacebel_classifier.config import RegisterConfig
-from nacebel_classifier.register.load import KBO_FILES, load_snapshot
+from nacebel_classifier.register.load import KBO_FILES, load_snapshot, snapshot_info
 from nacebel_classifier.register.population import (
     build_population,
     build_reference_label,
@@ -39,6 +39,7 @@ def _snapshot(tmp_path: Path) -> Path:
     (snap / "establishment.csv").write_text('"EstablishmentNumber","StartDate","EnterpriseNumber"\n')
     (snap / "branch.csv").write_text('"Id","StartDate","EnterpriseNumber"\n')
     (snap / "code.csv").write_text('"Category","Code","Language","Description"\n')
+    (snap / "meta.csv").write_text('"Variable","Value"\n"SnapshotDate","01-12-2026"\n"ExtractNumber","500"\n')
     return snap
 
 
@@ -58,3 +59,16 @@ def test_population_and_reference_label(tmp_path: Path) -> None:
         # 004 has only a social-security main and a VAT secondary.
         assert build_reference_label(conn, RegisterConfig()) == 1
         assert conn.execute("SELECT nace_code FROM reference_label").fetchone()[0] == "62100"
+
+
+def test_snapshot_info_from_meta(tmp_path: Path) -> None:
+    db = tmp_path / "kbo.db"
+    load_snapshot(_snapshot(tmp_path), db)
+    with sqlite3.connect(db) as conn:
+        info = snapshot_info(conn)
+    assert (info["ExtractNumber"], info["SnapshotDate"]) == ("500", "01-12-2026")
+
+
+def test_snapshot_info_without_meta(tmp_path: Path) -> None:
+    with sqlite3.connect(tmp_path / "empty.db") as conn:
+        assert snapshot_info(conn) == {}

@@ -10,12 +10,18 @@ Requires-Dist: trafilatura
 Requires-Dist: beautifulsoup4
 Requires-Dist: lxml
 Requires-Dist: langdetect
-Requires-Dist: ollama
-Requires-Dist: torch
-Requires-Dist: transformers
+Requires-Dist: numpy
 Requires-Dist: openpyxl
 Requires-Dist: pymupdf
-Requires-Dist: numpy
+Provides-Extra: llm
+Requires-Dist: ollama; extra == "llm"
+Provides-Extra: embed
+Requires-Dist: torch; extra == "embed"
+Requires-Dist: transformers; extra == "embed"
+Provides-Extra: all
+Requires-Dist: ollama; extra == "all"
+Requires-Dist: torch; extra == "all"
+Requires-Dist: transformers; extra == "all"
 Provides-Extra: dev
 Requires-Dist: pytest; extra == "dev"
 Requires-Dist: ruff; extra == "dev"

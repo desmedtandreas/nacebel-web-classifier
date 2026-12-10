@@ -17,8 +17,8 @@ DATA_DIR = Path("data")
 @dataclass(frozen=True)
 class RegisterConfig:
     db_path: Path = DATA_DIR / "kbo.db"
-    extract_number: int = 424                 # 4.1, snapshot 17 July 2026
-    snapshot_date: str = "2026-07-17"
+    # 4.1: the thesis used extract 424 (snapshot 17 July 2026). The snapshot in use
+    # is read from its meta.csv by load-kbo, not configured here.
     # 4.4.1: BV (610) and NV (014) only. JuridicalFormCAC is used where present,
     # else JuridicalForm.
     legal_forms: tuple[str, ...] = ("610", "014")
