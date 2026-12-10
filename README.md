@@ -30,7 +30,22 @@ No data is included. Place under `data/`:
 - the **NACE Rev. 2.1 explanatory notes** as Excel, exported from ShowVoc (Publications Office of the EU), for sections to classes;
 - the **NACEBEL 2025 explanatory notes** in Dutch (Statbel, PDF), for the Belgian subclasses.
 
+## Installation
+
+Python 3.11 or newer.
+
+```
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+playwright install chromium          # browser fallback of the extraction step
+ollama pull qwen2.5:7b-instruct      # summarisation; install Ollama from ollama.com first
+```
+
+bge-m3 is downloaded from Hugging Face on the first `nacebel embed` (about 2 GB).
+
 ## Usage
+
+Every command reads and writes one SQLite database, `data/kbo.db` by default (`--db` to change it). All steps are resumable: an interrupted command continues where it stopped.
 
 ```
 nacebel load-kbo data/<KboOpenData folder>
@@ -43,6 +58,22 @@ nacebel anchors --showvoc data/<notes>.xlsx --statbel data/<nacebel>.pdf
 nacebel embed
 nacebel classify
 ```
+
+### Trial run
+
+`link`, `extract` and `summarize` accept `--limit N`, so the whole chain can be tried on a few hundred companies first:
+
+```
+nacebel link --pass 1 --limit 200
+nacebel link --pass 2
+nacebel extract
+nacebel summarize --limit 20
+nacebel anchors --showvoc data/<notes>.xlsx --statbel data/<nacebel>.pdf
+nacebel embed
+nacebel classify
+```
+
+Summarisation is the slow step: about 8 seconds per company on an Apple M1, so roughly six days for all ~62,000 confirmed websites.
 
 ### Evaluation (optional)
 
@@ -58,3 +89,11 @@ nacebel eval import --file data/sheet_assessor_1.xlsx --assessor assessor_1
 nacebel eval import --file data/sheet_assessor_2.xlsx --assessor assessor_2
 nacebel eval report --file data/eval_report.md
 ```
+
+## Tests
+
+```
+pytest
+```
+
+The tests need no network, no Ollama and no model download: the linking and extraction tests run against a small local web server, and the LLM and embedding model are replaced by stand-ins.

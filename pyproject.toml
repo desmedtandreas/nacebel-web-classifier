@@ -21,11 +21,14 @@ dependencies = [
     "openpyxl",
     "pymupdf",
     "numpy",
-    "pandas",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
 
 [project.scripts]
 nacebel = "nacebel_classifier.cli:main"

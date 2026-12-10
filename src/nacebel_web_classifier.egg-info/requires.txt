@@ -1,0 +1,17 @@
+aiohttp
+dnspython
+playwright
+trafilatura
+beautifulsoup4
+lxml
+langdetect
+ollama
+torch
+transformers
+openpyxl
+pymupdf
+numpy
+
+[dev]
+pytest
+ruff
