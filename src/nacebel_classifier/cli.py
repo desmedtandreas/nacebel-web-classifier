@@ -47,6 +47,12 @@ def _cmd_extract(args: argparse.Namespace) -> None:
     run(args.db, CONFIG.extraction, CONFIG.linking.user_agent, args.limit, use_browser=not args.no_browser)
 
 
+def _cmd_summarize(args: argparse.Namespace) -> None:
+    from nacebel_classifier.summarize.runner import run
+
+    run(args.db, CONFIG.summarize, args.limit, args.ollama_host)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nacebel", description=__doc__)
     parser.add_argument("--db", default=str(CONFIG.register.db_path), help="KBO SQLite database")
@@ -69,6 +75,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, help="process at most this many websites (for trial runs)")
     p.add_argument("--no-browser", action="store_true", help="skip the headless-browser fallback")
     p.set_defaults(func=_cmd_extract)
+
+    p = sub.add_parser("summarize", help="summarise homepage text with a local LLM (Ch. 5.4)")
+    p.add_argument("--limit", type=int, help="process at most this many companies")
+    p.add_argument("--ollama-host", help="Ollama address, default http://localhost:11434")
+    p.set_defaults(func=_cmd_summarize)
 
     return parser
 
