@@ -14,6 +14,7 @@ Every request carries the identifying user agent. Retrieval is read-only.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 from urllib.parse import urlsplit
 
 import aiohttp
@@ -72,7 +73,7 @@ class BrowserFetcher:
         self._playwright = None
         self._browser = None
 
-    async def __aenter__(self) -> BrowserFetcher:
+    async def __aenter__(self) -> Self:
         from playwright.async_api import async_playwright
 
         self._playwright = await async_playwright().start()

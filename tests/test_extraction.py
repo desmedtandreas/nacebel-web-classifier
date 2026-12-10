@@ -102,12 +102,14 @@ def test_http_phase_only(tmp_path: Path) -> None:
 
 def _chromium_available() -> bool:
     try:
-        from playwright.sync_api import sync_playwright
-
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError:
+        return False
+    try:
         with sync_playwright() as p:
             p.chromium.launch(headless=True).close()
         return True
-    except Exception:
+    except Error:
         return False
 
 
