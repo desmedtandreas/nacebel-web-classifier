@@ -49,7 +49,10 @@ PAGE_TYPE_KEYWORDS: dict[str, tuple[str, ...]] = {
 _SKIP_EXTENSIONS = re.compile(
     r"\.(?:pdf|jpe?g|png|gif|svg|webp|zip|docx?|xlsx?|pptx?|mp[34]|avi|mov|css|js|xml|ico)$", re.IGNORECASE
 )
-_ANCHOR = re.compile(r"<a\b[^>]*?\bhref\s*=\s*([\"'])(.*?)\1[^>]*>(.*?)</a\s*>", re.IGNORECASE | re.DOTALL)
+_A_START = re.compile(r"<a\b[^>]*>", re.IGNORECASE)
+_HREF = re.compile(r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.IGNORECASE)
+_A_END = re.compile(r"</a\s*>", re.IGNORECASE)
+_MAX_ANCHOR_CHARS = 1_000          # anchor text beyond this is not a navigation label
 _TAG = re.compile(r"<[^>]+>")
 _LOC = re.compile(r"<loc>\s*(.*?)\s*</loc>", re.IGNORECASE | re.DOTALL)
 _SITEMAP_INDEX = re.compile(r"<sitemapindex\b", re.IGNORECASE)
@@ -90,10 +93,21 @@ def _internal_path(base_url: str, href: str) -> str | None:
 
 
 def links_from_html(base_url: str, markup: str) -> list[tuple[str, str]]:
-    """Every internal link on the page as (path, anchor text)."""
+    """Every internal link on the page as (path, anchor text).
+
+    Linear in the page size: each start tag is matched once and its anchor text is looked
+    for within a bounded window, so an unclosed <a> on a large page cannot make the scan
+    quadratic.
+    """
     found: list[tuple[str, str]] = []
-    for _, href, inner in _ANCHOR.findall(markup):
-        path = _internal_path(base_url, href)
+    for start in _A_START.finditer(markup):
+        href = _HREF.search(start.group(0))
+        if not href:
+            continue
+        window = markup[start.end() : start.end() + _MAX_ANCHOR_CHARS]
+        end = _A_END.search(window)
+        inner = window[: end.start()] if end else ""
+        path = _internal_path(base_url, next(g for g in href.groups() if g is not None))
         if path:
             found.append((path, html.unescape(_TAG.sub(" ", inner))))
     return found

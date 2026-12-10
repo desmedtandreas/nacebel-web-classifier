@@ -75,6 +75,13 @@ nacebel classify
 
 Summarisation is the slow step: about 8 seconds per company on an Apple M1, so roughly six days for all ~62,000 confirmed websites.
 
+### Running on a laptop
+
+- **Linking and extraction** are network-bound and run on one asyncio event loop; the CPU work per page (verification, link parsing, trafilatura) runs in a process pool using half of the cores, so the machine stays responsive and cool. Tune `cpu_workers`, `request_concurrency` and `browser_concurrency` in `config.py`.
+- The open-file limit (256 by default on macOS) is raised automatically, and concurrency is capped to what the limit allows.
+- On a home connection the router's DNS can be the bottleneck. Pass 1 logs the share of temporary DNS failures per chunk (the thesis run had 1.16 %); if it climbs above a few per cent, lower `dns_concurrency` or set `dns_nameservers = ("1.1.1.1", "8.8.8.8")`.
+- **Summarisation** keeps the GPU busy for days. Run it on mains power and keep the Mac awake with `caffeinate -i nacebel summarize`. It can be stopped with Ctrl+C at any moment and resumes from the last company.
+
 ### Evaluation (optional)
 
 Reproduces Chapter 6 and is not part of a normal run. It needs two people to annotate the sample.

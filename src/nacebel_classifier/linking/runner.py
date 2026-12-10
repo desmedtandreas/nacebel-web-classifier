@@ -19,6 +19,12 @@ from nacebel_classifier.linking.facts import load_facts
 from nacebel_classifier.linking.net import DnsCache, Fetcher, make_session
 from nacebel_classifier.linking.pipeline import Linker, LinkOutcome
 from nacebel_classifier.linking.verify import Verifier
+from nacebel_classifier.resources import (
+    cpu_workers,
+    process_pool,
+    raise_open_file_limit,
+    safe_concurrency,
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS link_progress (
@@ -114,11 +120,16 @@ async def run_pass(
     shared = cand.load_shared_domains(conn)
 
     pending = _pending(conn, pass_no, limit)
-    _log(f"pass {pass_no}: {len(pending):,} enterprises to process")
+    open_files = raise_open_file_limit()
+    requests = safe_concurrency(cfg.request_concurrency, open_files)
+    pool = process_pool(cfg.cpu_workers)
+    _log(f"pass {pass_no}: {len(pending):,} enterprises to process "
+         f"({requests} concurrent requests, {cpu_workers(cfg.cpu_workers)} CPU workers, open-file limit {open_files})")
 
     async with make_session(cfg) as session:
-        fetcher = Fetcher(session, cfg, cfg.request_concurrency)
-        linker = Linker(fetcher, DnsCache(cfg.dns_lifetime_s), cfg)
+        fetcher = Fetcher(session, cfg, requests)
+        dns_cache = DnsCache(cfg.dns_lifetime_s, cfg.dns_concurrency, cfg.dns_nameservers)
+        linker = Linker(fetcher, dns_cache, cfg, pool)
         done = confirmed = 0
 
         for start in range(0, len(pending), chunk_size):
@@ -146,7 +157,18 @@ async def run_pass(
             _store(conn, pass_no, outcomes, fetcher)
             done += len(outcomes)
             confirmed += sum(1 for o in outcomes if o.confirmation)
-            _log(f"pass {pass_no}: {done:,}/{len(pending):,} done, {confirmed:,} confirmed")
+            message = f"pass {pass_no}: {done:,}/{len(pending):,} done, {confirmed:,} confirmed"
+            if pass_no == 1:
+                # validity check of 5.2.4.1: an overloaded resolver reports failures as
+                # non-existent domains; the thesis run had 1.16 % temporary failures
+                hosts = [h for o in outcomes for h in o.hosts]
+                temp = sum(1 for h in hosts if h.dns_status == "temp_failure")
+                share = temp / len(hosts) if hosts else 0.0
+                message += f", DNS temporary failures {share:.1%}"
+                if share > 0.03:
+                    message += "  <-- resolver overloaded? lower dns_concurrency or set dns_nameservers"
+            _log(message)
+    pool.shutdown()
     conn.close()
 
 

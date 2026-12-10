@@ -19,7 +19,11 @@ Browser rendering and redirect following are not part of the final implementatio
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Callable
+from concurrent.futures import Executor
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urlsplit
 
 from nacebel_classifier.config import LinkingConfig
@@ -70,10 +74,20 @@ class LinkOutcome:
 
 
 class Linker:
-    def __init__(self, fetcher: Fetcher, dns_cache: DnsCache, cfg: LinkingConfig) -> None:
+    def __init__(
+        self, fetcher: Fetcher, dns_cache: DnsCache, cfg: LinkingConfig, executor: Executor | None = None
+    ) -> None:
         self.fetcher = fetcher
         self.dns = dns_cache
         self.cfg = cfg
+        self.executor = executor
+
+    async def _cpu(self, fn: Callable[..., Any], *args: Any) -> Any:
+        """Run page-level CPU work (regexes over up to 3 MB) off the event loop, so one
+        large page cannot stall the open requests into false timeouts."""
+        if self.executor is None:
+            return fn(*args)
+        return await asyncio.get_running_loop().run_in_executor(self.executor, fn, *args)
 
     async def _request(
         self, out: LinkOutcome, scheme: str, host: str, path: str, max_bytes: int | None = None
@@ -120,7 +134,7 @@ class Linker:
                         break                  # transport failure: other paths on this scheme fail alike
                     continue
                 content_scheme = content_scheme or scheme
-                evidence = verifier.verify(result.text)
+                evidence = await self._cpu(verifier.verify, result.text)
                 if evidence:
                     confirmation = Confirmation(host, source, result.url, evidence, Route.FIXED_PATH)
                     return confirmation, HostRecord(host, source, DnsStatus.OK, content_scheme)
@@ -148,7 +162,7 @@ class Linker:
         for page in pages:
             result = await self._request(out, scheme, host, page.path)
             if result and result.has_content:
-                evidence = verifier.verify(result.text)
+                evidence = await self._cpu(verifier.verify, result.text)
                 if evidence:
                     return Confirmation(host, source, result.url, evidence, route, page.page_type)
         return None
@@ -162,15 +176,13 @@ class Linker:
             return None
 
         # control arm: the identical request that failed in pass 1
-        evidence = verifier.verify(homepage.text)
+        evidence = await self._cpu(verifier.verify, homepage.text)
         if evidence:
             return Confirmation(host, source, homepage.url, evidence, Route.HOMEPAGE_RETRY)
 
         tried = set(self.cfg.fixed_paths)
-        ranked = rank(
-            links_from_html(homepage.url or base, homepage.text),
-            self.cfg.page_type_priority, self.cfg.max_discovered_pages, exclude=tried,
-        )
+        links = await self._cpu(links_from_html, homepage.url or base, homepage.text)
+        ranked = rank(links, self.cfg.page_type_priority, self.cfg.max_discovered_pages, exclude=tried)
         confirmation = await self._visit(out, host, scheme, source, ranked, verifier, Route.LINK_SCORED)
         if confirmation:
             return confirmation
@@ -192,7 +204,7 @@ class Linker:
             xml = await self._request(out, scheme, host, location, self.cfg.sitemap_max_bytes)
             if xml is None or not xml.has_content or "<loc" not in xml.text.lower():
                 continue
-            is_index, items = urls_from_sitemap(base, xml.text, self.cfg.sitemap_max_urls)
+            is_index, items = await self._cpu(urls_from_sitemap, base, xml.text, self.cfg.sitemap_max_urls)
             if is_index:
                 child = next((p for p in (self._same_host_path(u, host) for u in items) if p), None)
                 if child is None:
@@ -200,7 +212,7 @@ class Linker:
                 xml = await self._request(out, scheme, host, child, self.cfg.sitemap_max_bytes)
                 if xml is None or not xml.has_content:
                     return []
-                _, items = urls_from_sitemap(base, xml.text, self.cfg.sitemap_max_urls)
+                _, items = await self._cpu(urls_from_sitemap, base, xml.text, self.cfg.sitemap_max_urls)
             return rank(
                 [(path, "") for path in items],
                 self.cfg.page_type_priority, self.cfg.max_discovered_pages, exclude=exclude,

@@ -45,6 +45,9 @@ class LinkingConfig:
     dns_lifetime_s: float = 5.0               # not stated in the thesis
     request_concurrency: int = 300            # open requests overall (July code: 300)
     enterprise_concurrency: int = 200         # enterprises processed side by side
+    dns_concurrency: int = 100                # open DNS lookups; a home router chokes on more
+    dns_nameservers: tuple[str, ...] = ()     # empty = the system resolver; e.g. ("1.1.1.1", "8.8.8.8")
+    cpu_workers: int | None = None            # processes for page verification; None = half the cores
     # 5.2.3.2: page discovery
     page_type_priority: tuple[str, ...] = ("terms", "privacy", "about", "contact")
     max_discovered_pages: int = 4
@@ -67,7 +70,8 @@ class ExtractionConfig:
     browser_timeout_s: float = 20.0           # Listing 5.3
     http_timeout_s: float = 10.0              # not stated in the thesis; July code used 10 s
     http_concurrency: int = 100               # July code: 100
-    browser_concurrency: int = 8              # July code: 8 pages rendered side by side
+    browser_concurrency: int = 4              # July code used 8 on a server; 4 keeps a laptop cool
+    cpu_workers: int | None = None            # processes for trafilatura; None = half the cores
 
 
 # --- 5.4: LLM summarisation ---------------------------------------------------

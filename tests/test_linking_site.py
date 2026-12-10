@@ -45,13 +45,13 @@ async def _serve() -> tuple[web.AppRunner, str]:
     return runner, f"127.0.0.1:{port}"
 
 
-async def _scenario() -> None:
+async def _scenario(executor=None) -> None:
     runner, host = await _serve()
     cfg = replace(LinkingConfig(), schemes=("http",), min_interval_per_host_s=0.0)
     verifier = Verifier.for_enterprise(EnterpriseFacts(number=NUMBER))
     try:
         async with make_session(cfg) as session:
-            linker = Linker(Fetcher(session, cfg, 10), FakeDns(), cfg)
+            linker = Linker(Fetcher(session, cfg, 10), FakeDns(), cfg, executor)
 
             first = await linker.first_pass("E1", [Candidate(host, Source.NAME)], verifier)
             assert first.confirmation is None
@@ -89,6 +89,22 @@ async def _robots_scenario() -> None:
 
 def test_two_passes_against_local_site() -> None:
     asyncio.run(_scenario())
+
+
+def test_two_passes_with_cpu_work_in_other_processes() -> None:
+    """Verification and link parsing run in a process pool on a real run."""
+    from nacebel_classifier.resources import process_pool
+
+    with process_pool(2) as pool:
+        asyncio.run(_scenario(pool))
+
+
+def test_open_file_limit_is_raised() -> None:
+    from nacebel_classifier.resources import raise_open_file_limit, safe_concurrency
+
+    limit = raise_open_file_limit(4096)
+    assert limit >= 256
+    assert safe_concurrency(300, 256) == 128 and safe_concurrency(300, 8192) == 300
 
 
 def test_robots_refusal_is_logged() -> None:

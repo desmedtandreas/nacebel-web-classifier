@@ -43,14 +43,18 @@ class DnsCache:
     """Resolve each host once. Runs as its own stage, before any page is requested:
     roughly two thirds of name-constructed hosts do not exist (Table 5.1)."""
 
-    def __init__(self, lifetime_s: float = 5.0) -> None:
+    def __init__(self, lifetime_s: float = 5.0, concurrency: int = 100, nameservers: tuple[str, ...] = ()) -> None:
         self._resolver = dns.asyncresolver.Resolver()
+        if nameservers:
+            self._resolver.nameservers = list(nameservers)
         self._lifetime = lifetime_s
+        self._sem = asyncio.Semaphore(concurrency)
         self._cache: dict[str, str] = {}
 
     async def lookup(self, host: str) -> str:
         if host not in self._cache:
-            self._cache[host] = await self._resolve(host)
+            async with self._sem:
+                self._cache[host] = await self._resolve(host)
         return self._cache[host]
 
     async def _resolve(self, host: str) -> str:

@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor
 from dataclasses import asdict
 
 import aiohttp
@@ -25,6 +25,11 @@ from nacebel_classifier.extraction.retrieve import (
     Retrieved,
     fetch_http,
     homepage_of,
+)
+from nacebel_classifier.resources import (
+    process_pool,
+    raise_open_file_limit,
+    safe_concurrency,
 )
 
 SCHEMA = """
@@ -63,7 +68,7 @@ def _store(conn: sqlite3.Connection, rows: list[tuple]) -> None:
 
 
 async def _extract_all(
-    enterprise_urls: list[tuple[str, str]], phase: str, fetch, concurrency: int, pool: ThreadPoolExecutor
+    enterprise_urls: list[tuple[str, str]], phase: str, fetch, concurrency: int, pool: Executor
 ) -> list[tuple]:
     loop = asyncio.get_running_loop()
     sem = asyncio.Semaphore(concurrency)
@@ -73,7 +78,7 @@ async def _extract_all(
             got = await fetch(url)
         page = None
         if got.markup:
-            # parsing is CPU work: keep it off the event loop
+            # parsing is CPU work: other processes, so it uses several cores and never blocks the loop
             page = await loop.run_in_executor(pool, extract_page, got.markup, got.final_url)
         return _row(enterprise, phase, got, page)
 
@@ -87,7 +92,8 @@ async def run_async(
     conn = sqlite3.connect(db_path)
     conn.executescript(SCHEMA)
     limit_sql = f" LIMIT {int(limit)}" if limit else ""
-    pool = ThreadPoolExecutor(max_workers=4)
+    pool = process_pool(cfg.cpu_workers)
+    http_concurrency = safe_concurrency(cfg.http_concurrency, raise_open_file_limit())
 
     # phase 1: plain HTTP for every confirmed website without a row yet
     pending = [
@@ -105,7 +111,7 @@ async def run_async(
             return await fetch_http(session, url, cfg)
 
         for start in range(0, len(pending), chunk_size):
-            rows = await _extract_all(pending[start : start + chunk_size], "http", fetch, cfg.http_concurrency, pool)
+            rows = await _extract_all(pending[start : start + chunk_size], "http", fetch, http_concurrency, pool)
             _store(conn, rows)
             _log(f"http phase: {min(start + chunk_size, len(pending)):,}/{len(pending):,}")
 
