@@ -84,6 +84,40 @@ def _cmd_classify(args: argparse.Namespace) -> None:
     print(f"classified {n:,} companies at {len(CONFIG.embed.levels)} levels")
 
 
+def _cmd_eval(args: argparse.Namespace) -> None:
+    """Chapter 6. Not part of the default pipeline: reproduces the academic evaluation."""
+    from nacebel_classifier.evaluate import annotate, sample
+    from nacebel_classifier.evaluate.report import build_report
+
+    cfg = CONFIG.evaluate
+    with sqlite3.connect(args.db) as conn:
+        if args.action == "sample":
+            frame = sample.build_frame(conn)
+            sizes = sample.draw(conn, cfg)
+            print(f"frame {sum(frame.values()):,} enterprises in {len(frame)} sections; "
+                  f"sample target {sum(sizes.values())}")
+        elif args.action == "summarize":
+            from nacebel_classifier.summarize.runner import (
+                OllamaModel,
+                summarize_enterprises,
+            )
+
+            model = OllamaModel(CONFIG.summarize, args.ollama_host)
+            sizes = sample.fill_sample(conn, lambda c, numbers: summarize_enterprises(c, numbers, model, CONFIG.summarize))
+            print(f"sample filled: {sum(sizes.values())} enterprises; next: nacebel embed --summaries-only, "
+                  "nacebel classify, nacebel eval candidates")
+        elif args.action == "candidates":
+            print(f"candidate lists for {annotate.build_candidates(conn, cfg)} enterprises")
+        elif args.action == "export":
+            print(f"sheet with {annotate.export_sheet(conn, Path(args.file))} enterprises written to {args.file}")
+        elif args.action == "import":
+            print(f"{annotate.import_sheet(conn, Path(args.file), args.assessor)} judgements imported")
+        elif args.action == "report":
+            report = build_report(conn)
+            Path(args.file).write_text(report, encoding="utf-8")
+            print(report)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nacebel", description=__doc__)
     parser.add_argument("--db", default=str(CONFIG.register.db_path), help="KBO SQLite database")
@@ -123,6 +157,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("classify", help="nearest anchor per level, top-k (Ch. 5.6)")
     p.set_defaults(func=_cmd_classify)
+
+    p = sub.add_parser("eval", help="reproduce the evaluation of Ch. 6 (optional)")
+    p.add_argument("action", choices=("sample", "summarize", "candidates", "export", "import", "report"))
+    p.add_argument("--file", default="data/eval_report.md", help="sheet to export/import, or report path")
+    p.add_argument("--assessor", default="assessor_1", help="name for imported judgements")
+    p.add_argument("--ollama-host", help="Ollama address for 'summarize'")
+    p.set_defaults(func=_cmd_eval)
 
     return parser
 

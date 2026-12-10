@@ -6,7 +6,7 @@ The pipeline starts from KBO Open Data (the Crossroads Bank for Enterprises). It
 
 It is the artefact of the master's thesis *LLM-Driven System to Classify Belgian Companies into a Fine-Grained Industry Taxonomy Using Digital Footprints* (Desmedt & Gebruers, University of Antwerp, 2026).
 
-> **Status:** being rebuilt from the thesis specification. Not yet runnable.
+> **Status:** rebuilt from the thesis specification (December 2026). Every step is covered by tests; full runs on live data are still to be done.
 
 ## Pipeline
 
@@ -42,4 +42,19 @@ nacebel summarize            # needs Ollama with qwen2.5:7b-instruct
 nacebel anchors --showvoc data/<notes>.xlsx --statbel data/<nacebel>.pdf
 nacebel embed
 nacebel classify
+```
+
+### Evaluation (optional)
+
+Reproduces Chapter 6 and is not part of a normal run. It needs two people to annotate the sample.
+
+```
+nacebel eval sample                      # frame and stratified draw, min(15, N_h) per section
+nacebel eval summarize                   # summarise the sample, replace fallbacks from the reserve
+nacebel embed --summaries-only && nacebel classify
+nacebel eval candidates                  # pooled candidate lists (origin hidden)
+nacebel eval export --file data/sheet.xlsx
+nacebel eval import --file data/sheet_assessor_1.xlsx --assessor assessor_1
+nacebel eval import --file data/sheet_assessor_2.xlsx --assessor assessor_2
+nacebel eval report --file data/eval_report.md
 ```
