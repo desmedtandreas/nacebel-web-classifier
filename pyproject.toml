@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nacebel-web-classifier"
+version = "0.1.0"
+description = "Classify Belgian companies into NACEBEL 2025 from their website, using KBO Open Data, an LLM summary and multilingual embeddings."
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp",
+    "dnspython",
+    "playwright",
+    "trafilatura",
+    "beautifulsoup4",
+    "langdetect",
+    "ollama",
+    "sentence-transformers",
+    "numpy",
+    "pandas",
+]
+
+[project.optional-dependencies]
+# Chapter 6 evaluation: only needed to reproduce the thesis results.
+eval = ["scipy"]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+nacebel = "nacebel_classifier.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
