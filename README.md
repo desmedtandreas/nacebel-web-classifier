@@ -36,12 +36,14 @@ Python 3.11 or newer.
 
 ```
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[all,dev]"
 playwright install chromium          # browser fallback of the extraction step
 ollama pull qwen2.5:7b-instruct      # summarisation; install Ollama from ollama.com first
 ```
 
 bge-m3 is downloaded from Hugging Face on the first `nacebel embed` (about 2 GB).
+
+A plain `pip install -e .` installs only what the network steps need (no Ollama client, no PyTorch); add `[llm]` for `summarize` and `[embed]` for `embed`.
 
 ## Usage
 
@@ -81,6 +83,31 @@ Summarisation is the slow step: about 8 seconds per company on an Apple M1, so r
 - The open-file limit (256 by default on macOS) is raised automatically, and concurrency is capped to what the limit allows.
 - On a home connection the router's DNS can be the bottleneck. Pass 1 logs the share of temporary DNS failures per chunk (the thesis run had 1.16 %); if it climbs above a few per cent, lower `dns_concurrency` or set `dns_nameservers = ("1.1.1.1", "8.8.8.8")`.
 - **Summarisation** keeps the GPU busy for days. Run it on mains power and keep the Mac awake with `caffeinate -i nacebel summarize`. It can be stopped with Ctrl+C at any moment and resumes from the last company.
+
+### Running the network steps on a VM
+
+Linking and extraction are long, network-bound runs (pass 1 took 21.5 hours over the cohort in the thesis). A small cloud VM suits them better than a laptop: a stable connection, a data-centre DNS resolver, and a run that continues when the laptop is closed. Summarisation needs a GPU and is best done on an Apple-silicon Mac afterwards.
+
+1. Create an **Ubuntu 24.04** VM (2-4 vCPU, 4-8 GB RAM, 40 GB disk) with SSH access.
+2. Set it up with one command:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/desmedtandreas/nacebel-web-classifier/main/scripts/vm_setup.sh | bash
+   ```
+3. Copy the KBO Open Data zip from your own machine:
+   ```
+   scp KboOpenData_<...>_Full.zip <user>@<vm-ip>:~/nacebel-web-classifier/data/
+   ```
+4. Start the run inside tmux, so it survives a dropped SSH connection:
+   ```
+   tmux new -s nacebel
+   cd ~/nacebel-web-classifier
+   bash scripts/vm_run.sh data/KboOpenData_<...>_Full.zip
+   ```
+   Detach with `Ctrl+B`, then `D`; reattach later with `tmux attach -t nacebel`. Add `LIMIT=200` in front for a trial. After a reboot, `bash scripts/vm_run.sh` without arguments resumes.
+5. Copy the database back and continue on the Mac with `summarize`, `anchors`, `embed` and `classify`:
+   ```
+   scp <user>@<vm-ip>:~/nacebel-web-classifier/data/kbo.db data/
+   ```
 
 ### Evaluation (optional)
 

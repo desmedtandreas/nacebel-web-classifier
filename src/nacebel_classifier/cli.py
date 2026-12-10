@@ -32,7 +32,8 @@ def _cmd_population(args: argparse.Namespace) -> None:
     if CONFIG.register.extract_number == 424:
         expected = pop.EXPECTED_EXTRACT_424
         ok = (summary.population, summary.labelled) == (expected["population"], expected["labelled"])
-        print("matches thesis (extract 424)" if ok else f"differs from thesis: expected {expected}")
+        print("matches the thesis figures for extract 424" if ok else
+              f"differs from the thesis figures for extract 424 {expected} (normal with another extract)")
 
 
 def _cmd_link(args: argparse.Namespace) -> None:

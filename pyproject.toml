@@ -15,15 +15,17 @@ dependencies = [
     "beautifulsoup4",
     "lxml",
     "langdetect",
-    "ollama",
-    "torch",
-    "transformers",
+    "numpy",
     "openpyxl",
     "pymupdf",
-    "numpy",
 ]
 
 [project.optional-dependencies]
+# Not needed for the network steps (load-kbo, population, link, extract), so a VM
+# running only those does not have to install PyTorch.
+llm = ["ollama"]
+embed = ["torch", "transformers"]
+all = ["ollama", "torch", "transformers"]
 dev = ["pytest", "ruff"]
 
 [tool.pytest.ini_options]
