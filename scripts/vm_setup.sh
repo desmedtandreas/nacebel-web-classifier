@@ -23,7 +23,13 @@ echo "== code"
 if git -C "$(pwd)" rev-parse --show-toplevel >/dev/null 2>&1 && [ -f pyproject.toml ]; then
     TARGET="$(git rev-parse --show-toplevel)"
 elif [ ! -d "$TARGET/.git" ]; then
-    git clone "$REPO_URL" "$TARGET"
+    # The folder may already exist, e.g. when the KBO zip was copied to data/ first:
+    # check the code out in place instead of cloning into a fresh folder.
+    mkdir -p "$TARGET"
+    git -C "$TARGET" init -q -b main
+    git -C "$TARGET" remote add origin "$REPO_URL"
+    git -C "$TARGET" fetch -q origin main
+    git -C "$TARGET" checkout -q -f -B main --track origin/main
 fi
 cd "$TARGET"
 git pull --ff-only || true
