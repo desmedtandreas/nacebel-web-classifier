@@ -12,12 +12,13 @@ TARGET="${NACEBEL_DIR:-$HOME/nacebel-web-classifier}"
 
 echo "== system packages"
 sudo apt-get update -qq
-sudo apt-get install -y -qq python3 python3-venv python3-pip git tmux sqlite3 unzip
+sudo apt-get install -y -qq curl git tmux sqlite3 unzip
 
-if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
-    echo "Python 3.11 or newer is required, found $(python3 --version). Use Ubuntu 24.04." >&2
-    exit 1
+echo "== uv"
+if ! command -v uv >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/uv" ]; then
+    curl -LsSf https://astral.sh/uv/install.sh | sh
 fi
+export PATH="$HOME/.local/bin:$PATH"
 
 echo "== code"
 if git -C "$(pwd)" rev-parse --show-toplevel >/dev/null 2>&1 && [ -f pyproject.toml ]; then
@@ -34,15 +35,12 @@ fi
 cd "$TARGET"
 git pull --ff-only || true
 
-echo "== python environment (network steps only, no PyTorch)"
-python3 -m venv .venv
-# shellcheck disable=SC1091
-source .venv/bin/activate
-pip install -q --upgrade pip
-pip install -q -e .
+echo "== python environment from uv.lock (network steps only, no PyTorch)"
+# --frozen: install exactly the versions in uv.lock; uv picks or downloads Python >= 3.11.
+uv sync --frozen --quiet
 
 echo "== headless Chromium for the extraction fallback"
-playwright install --with-deps chromium
+uv run --frozen playwright install --with-deps chromium
 
 mkdir -p data/logs
 echo

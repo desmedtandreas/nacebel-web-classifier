@@ -32,18 +32,18 @@ No data is included. Place under `data/`:
 
 ## Installation
 
-Python 3.11 or newer.
+Python 3.11 or newer, managed with [uv](https://docs.astral.sh/uv/). `uv.lock` pins every dependency, so all machines run the same versions.
 
 ```
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[all,dev]"
+uv sync --frozen --extra all --extra dev
+source .venv/bin/activate
 playwright install chromium          # browser fallback of the extraction step
 ollama pull qwen2.5:7b-instruct      # summarisation; install Ollama from ollama.com first
 ```
 
 bge-m3 is downloaded from Hugging Face on the first `nacebel embed` (about 2 GB).
 
-A plain `pip install -e .` installs only what the network steps need (no Ollama client, no PyTorch); add `[llm]` for `summarize` and `[embed]` for `embed`.
+A plain `uv sync --frozen` installs only what the network steps need (no Ollama client, no PyTorch); add `--extra llm` for `summarize` and `--extra embed` for `embed`. After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.
 
 ## Usage
 
