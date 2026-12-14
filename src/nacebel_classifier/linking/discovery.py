@@ -82,8 +82,10 @@ def _internal_path(base_url: str, href: str) -> str | None:
     href = html.unescape(href).strip()
     if not href or href.startswith(("#", "mailto:", "tel:", "javascript:", "data:")):
         return None
-    absolute = urljoin(base_url, href)
-    parts = urlsplit(absolute)
+    try:
+        parts = urlsplit(urljoin(base_url, href))
+    except ValueError:             # malformed link, e.g. "http://[site]/": not a page to visit
+        return None
     if parts.scheme not in ("http", "https") or not _same_site(urlsplit(base_url).hostname or "", parts.hostname or ""):
         return None
     path = parts.path or "/"

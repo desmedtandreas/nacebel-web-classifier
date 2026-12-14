@@ -13,8 +13,8 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 import time
-from concurrent.futures import Executor
-from dataclasses import asdict
+from concurrent.futures import BrokenExecutor, Executor
+from dataclasses import asdict, replace
 
 import aiohttp
 
@@ -79,7 +79,13 @@ async def _extract_all(
         page = None
         if got.markup:
             # parsing is CPU work: other processes, so it uses several cores and never blocks the loop
-            page = await loop.run_in_executor(pool, extract_page, got.markup, got.final_url)
+            try:
+                page = await loop.run_in_executor(pool, extract_page, got.markup, got.final_url)
+            except BrokenExecutor:         # the process pool died: every next page would fail too
+                raise
+            except Exception as exc:  # noqa: BLE001 - one odd page must not end the run
+                _log(f"extraction failed for {enterprise}: {type(exc).__name__}: {exc}")
+                got = replace(got, outcome="extract_error")
         return _row(enterprise, phase, got, page)
 
     return await asyncio.gather(*(one(e, u) for e, u in enterprise_urls))

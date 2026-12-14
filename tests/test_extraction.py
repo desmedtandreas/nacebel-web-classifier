@@ -1,5 +1,6 @@
 import asyncio
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -98,6 +99,24 @@ def test_http_phase_only(tmp_path: Path) -> None:
     assert rows["A"] == ("http", "ok", 1)
     assert rows["B"] == ("http", "no_text", 0)
     assert rows["C"] == ("http", "http_404", 0)
+
+
+def _raise_on_page(markup: str, url: str | None = None):
+    raise ValueError("odd page")
+
+
+def test_failing_page_does_not_end_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    import nacebel_classifier.extraction.runner as r
+    from nacebel_classifier.extraction.retrieve import Retrieved
+
+    async def fetch(url: str) -> Retrieved:
+        return Retrieved(url, url, "ok", STATIC)
+
+    monkeypatch.setattr(r, "extract_page", _raise_on_page)
+    with ThreadPoolExecutor(1) as pool:
+        rows = asyncio.run(r._extract_all([("A", "https://a.be/")], "http", fetch, 1, pool))
+    row = dict(zip(r._COLUMNS, rows[0], strict=True))
+    assert (row["outcome"], row["text"]) == ("extract_error", None)
 
 
 def _chromium_available() -> bool:

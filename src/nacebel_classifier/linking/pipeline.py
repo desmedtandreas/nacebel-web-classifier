@@ -221,7 +221,10 @@ class Linker:
 
     @staticmethod
     def _same_host_path(url: str, host: str) -> str | None:
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+        except ValueError:         # malformed sitemap URL
+            return None
         if (parts.hostname or "").removeprefix("www.") != host.removeprefix("www."):
             return None
         return (parts.path or "/") + (f"?{parts.query}" if parts.query else "")

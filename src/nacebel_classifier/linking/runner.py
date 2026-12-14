@@ -12,6 +12,7 @@ import asyncio
 import sqlite3
 import time
 from collections.abc import Awaitable, Callable
+from concurrent.futures import BrokenExecutor
 
 from nacebel_classifier.config import LinkingConfig
 from nacebel_classifier.linking import candidates as cand
@@ -100,13 +101,21 @@ def _store(conn: sqlite3.Connection, pass_no: int, outcomes: list[LinkOutcome], 
 async def _run_chunk(
     numbers: list[str], work: Callable[[str], Awaitable[LinkOutcome]], concurrency: int
 ) -> list[LinkOutcome]:
+    """Outcomes of one chunk. An enterprise that raises is logged and left out, so one odd
+    website cannot end a run of days; without a progress row it is retried on the next start."""
     sem = asyncio.Semaphore(concurrency)
 
-    async def one(number: str) -> LinkOutcome:
+    async def one(number: str) -> LinkOutcome | None:
         async with sem:
-            return await work(number)
+            try:
+                return await work(number)
+            except BrokenExecutor:         # the process pool died: every next enterprise would fail too
+                raise
+            except Exception as exc:  # noqa: BLE001 - logged and retried on the next start
+                _log(f"skipped {number}, left pending: {type(exc).__name__}: {exc}")
+                return None
 
-    return await asyncio.gather(*(one(n) for n in numbers))
+    return [o for o in await asyncio.gather(*(one(n) for n in numbers)) if o is not None]
 
 
 async def run_pass(

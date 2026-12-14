@@ -12,6 +12,7 @@ from nacebel_classifier.linking.discovery import (
     urls_from_sitemap,
 )
 from nacebel_classifier.linking.facts import Address, EnterpriseFacts
+from nacebel_classifier.linking.pipeline import Linker
 from nacebel_classifier.linking.verify import Evidence, Verifier
 
 FACTS = EnterpriseFacts(
@@ -100,6 +101,14 @@ def test_links_and_ranking() -> None:
     # /contact was already tried in pass 1, but the variant /contact/ stays in play
     ranked_all = rank(links, LinkingConfig().page_type_priority, 10, exclude={"", "/contact"})
     assert ("/contact/", "contact") in [(p.path, p.page_type) for p in ranked_all]
+
+
+def test_malformed_links_are_skipped() -> None:
+    markup = '<a href="http://[bad/">Contact</a><a href="/privacy">Privacy</a>'
+    assert links_from_html("https://shop.be/", markup) == [("/privacy", "Privacy")]
+    urlset = "<urlset><url><loc>http://[bad/</loc></url><url><loc>https://shop.be/terms</loc></url></urlset>"
+    assert urls_from_sitemap("https://shop.be/", urlset, 100) == (False, ["/terms"])
+    assert Linker._same_host_path("http://[bad/sitemap.xml", "shop.be") is None
 
 
 def test_sitemap_parsing() -> None:
