@@ -204,7 +204,8 @@ class Linker:
         conventional locations. A sitemap index is followed one level down."""
         rules = await self.fetcher.robots(scheme, host)
         declared = [self._same_host_path(url, host) for url in rules.sitemaps]
-        locations = [p for p in declared if p] or list(self.cfg.sitemap_paths)
+        usable = list(dict.fromkeys(p for p in declared if p))
+        locations = usable[: self.cfg.max_declared_sitemaps] or list(self.cfg.sitemap_paths)
 
         for location in locations:
             xml = await self._request(out, scheme, host, location, self.cfg.sitemap_max_bytes)

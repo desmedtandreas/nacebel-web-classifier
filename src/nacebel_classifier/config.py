@@ -53,6 +53,9 @@ class LinkingConfig:
     max_discovered_pages: int = 4
     # 5.2.3.4: sitemap
     sitemap_paths: tuple[str, ...] = ("/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml")
+    # Not in the thesis: spam sites declare hundreds of dead sitemaps in robots.txt, and at
+    # one polite request at a time a single one of them stalls a whole chunk.
+    max_declared_sitemaps: int = 5
     sitemap_max_bytes: int = 2 * 1024 * 1024
     sitemap_max_urls: int = 5_000
     # 5.2.3.1: identifying user agent; names the project and where to reach it.

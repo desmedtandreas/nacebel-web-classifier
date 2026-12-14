@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import replace
+from urllib.parse import urlsplit
 
 from aiohttp import web
 
@@ -106,6 +107,31 @@ async def _crawl_delay_scenario() -> None:
 
 def test_excessive_crawl_delay_is_not_waited_out_in_pass_two() -> None:
     asyncio.run(_crawl_delay_scenario())
+
+
+async def _many_sitemaps_scenario() -> None:
+    """Only the first few sitemaps declared in robots.txt are tried."""
+    original = dict(PAGES)
+    runner, host = await _serve()
+    PAGES["/"] = "Welkom"
+    PAGES["/robots.txt"] = "\n".join(f"Sitemap: http://{host}/sitemap{i}.xml" for i in range(300))
+    cfg = replace(LinkingConfig(), schemes=("http",), min_interval_per_host_s=0.0)
+    verifier = Verifier.for_enterprise(EnterpriseFacts(number=NUMBER))
+    try:
+        async with make_session(cfg) as session:
+            linker = Linker(Fetcher(session, cfg, 10), FakeDns(), cfg)
+            linker._same_host_path = lambda url, _host: urlsplit(url).path   # the test host has a port
+            out = await linker.second_pass("E1", [(host, "http", Source.NAME)], verifier)
+            tried = [path for _, _, path, _ in out.evaluations if "sitemap" in path]
+            assert tried == [f"/sitemap{i}.xml" for i in range(cfg.max_declared_sitemaps)]
+    finally:
+        PAGES.clear()
+        PAGES.update(original)
+        await runner.cleanup()
+
+
+def test_declared_sitemaps_are_capped() -> None:
+    asyncio.run(_many_sitemaps_scenario())
 
 
 def test_two_passes_against_local_site() -> None:
