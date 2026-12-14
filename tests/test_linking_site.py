@@ -87,6 +87,27 @@ async def _robots_scenario() -> None:
         await runner.cleanup()
 
 
+async def _crawl_delay_scenario() -> None:
+    """A host asking for more than the limit is abandoned in pass 2 too, without waiting."""
+    original = PAGES["/robots.txt"]
+    PAGES["/robots.txt"] = "User-agent: *\nCrawl-delay: 86400\n"
+    runner, host = await _serve()
+    cfg = replace(LinkingConfig(), schemes=("http",), min_interval_per_host_s=0.0)
+    verifier = Verifier.for_enterprise(EnterpriseFacts(number=NUMBER))
+    try:
+        async with make_session(cfg) as session:
+            linker = Linker(Fetcher(session, cfg, 10), FakeDns(), cfg)
+            out = await asyncio.wait_for(linker.second_pass("E1", [(host, "http", Source.NAME)], verifier), 5)
+            assert out.confirmation is None and out.evaluations == []
+    finally:
+        PAGES["/robots.txt"] = original
+        await runner.cleanup()
+
+
+def test_excessive_crawl_delay_is_not_waited_out_in_pass_two() -> None:
+    asyncio.run(_crawl_delay_scenario())
+
+
 def test_two_passes_against_local_site() -> None:
     asyncio.run(_scenario())
 

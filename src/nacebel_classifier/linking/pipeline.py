@@ -170,6 +170,12 @@ class Linker:
     async def _discover(
         self, out: LinkOutcome, host: str, scheme: str, source: Source, verifier: Verifier
     ) -> Confirmation | None:
+        # robots.txt is read again in this pass and may differ from pass 1 (unreachable then,
+        # changed since). Without this check a delay of a day would be waited out.
+        rules = await self.fetcher.robots(scheme, host)
+        if rules.crawl_delay > self.cfg.max_crawl_delay_s:
+            return None
+
         base = f"{scheme}://{host}/"
         homepage = await self._request(out, scheme, host, "")
         if homepage is None or not homepage.has_content:
