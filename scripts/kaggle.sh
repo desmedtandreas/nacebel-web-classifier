@@ -9,17 +9,18 @@
 #   bash scripts/kaggle.sh output           download results and log to data/kaggle/output/
 #
 # Needs a Kaggle account with a verified phone number (internet in the kernel) and an
-# API token in ~/.kaggle/. The kernel uses the code of the commit you have checked out,
+# API token in ~/.kaggle/ (access_token or kaggle.json). The kernel uses the code of the commit you have checked out,
 # so push it first. Everything is private.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-KAGGLE="uvx --quiet kaggle"
+KAGGLE="uvx --quiet --python 3.12 --with six kaggle"   # the CLI misses its six dependency
 WORK=data/kaggle
 DATASET_SLUG=nacebel-summarize-input
 KERNEL_SLUG=nacebel-summarize
 
-user="${KAGGLE_USERNAME:-$(python3 -c 'import json,pathlib; print(json.loads((pathlib.Path.home()/".kaggle/kaggle.json").read_text())["username"])')}"
+user="${KAGGLE_USERNAME:-$($KAGGLE config view | sed -n 's/^- username: //p')}"
+[ -n "$user" ] || { echo "no Kaggle username: add an API token to ~/.kaggle/"; exit 1; }
 
 case "${1:-}" in
   dataset)
