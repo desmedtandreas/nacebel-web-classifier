@@ -109,6 +109,20 @@ Linking and extraction are long, network-bound runs (pass 1 took 21.5 hours over
    scp <user>@<vm-ip>:~/nacebel-web-classifier/data/kbo.db data/
    ```
 
+### Summarising on a free Kaggle GPU
+
+Not part of the thesis method, only faster hardware for the same step: the kernel (`kaggle/summarize_kernel.py`) uses the same Ollama model file, prompt, settings and validation, with one Ollama server per GPU and several requests per server at once. Outputs are therefore not guaranteed to be bit-identical to a run on another machine. Needs a Kaggle account with a verified phone number and an API token in `~/.kaggle/`; the kernel checks out the commit you have checked out, so push first.
+
+```
+bash scripts/kaggle.sh dataset       # export the input from data/kbo.db and upload it (private)
+bash scripts/kaggle.sh run 300       # trial on 300 companies; without a number: everything
+bash scripts/kaggle.sh status
+bash scripts/kaggle.sh output        # download results to data/kaggle/output/
+nacebel summarize-import data/kaggle/output/summaries_*.jsonl --table summary_import
+```
+
+A session stops after 11 hours and keeps what it finished; run `dataset` and `run` again to continue with the rest.
+
 ### Evaluation (optional)
 
 Reproduces Chapter 6 and is not part of a normal run. It needs two people to annotate the sample.

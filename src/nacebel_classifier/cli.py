@@ -60,6 +60,22 @@ def _cmd_summarize(args: argparse.Namespace) -> None:
     run(args.db, CONFIG.summarize, args.limit, args.ollama_host)
 
 
+def _cmd_summarize_export(args: argparse.Namespace) -> None:
+    from nacebel_classifier.summarize.batch import export_inputs
+
+    with sqlite3.connect(args.db) as conn:
+        n = export_inputs(conn, Path(args.file), CONFIG.summarize, args.only_pending)
+    print(f"{n:,} companies written to {args.file}")
+
+
+def _cmd_summarize_import(args: argparse.Namespace) -> None:
+    from nacebel_classifier.summarize.batch import import_results
+
+    with sqlite3.connect(args.db) as conn:
+        n = import_results(conn, [Path(f) for f in args.files], args.table)
+    print(f"{n:,} results imported into {args.table}")
+
+
 def _cmd_anchors(args: argparse.Namespace) -> None:
     from nacebel_classifier.embed.anchors import build_anchors, store_anchors
 
@@ -152,6 +168,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, help="process at most this many companies")
     p.add_argument("--ollama-host", help="Ollama address, default http://localhost:11434")
     p.set_defaults(func=_cmd_summarize)
+
+    p = sub.add_parser("summarize-export", help="write the summarisation input to a file (other machine)")
+    p.add_argument("file", help="output, e.g. data/summarize_input.jsonl.gz")
+    p.add_argument("--only-pending", action="store_true", help="skip companies that already have a summary")
+    p.set_defaults(func=_cmd_summarize_export)
+
+    p = sub.add_parser("summarize-import", help="load summaries made on another machine")
+    p.add_argument("files", nargs="+", help="result files (.jsonl or .jsonl.gz)")
+    p.add_argument("--table", default="summary_import", help="target table, default summary_import")
+    p.set_defaults(func=_cmd_summarize_import)
 
     p = sub.add_parser("anchors", help="build NACEBEL 2025 anchor texts at five levels (Ch. 5.5)")
     p.add_argument("--showvoc", required=True, help="NACE Rev. 2.1 explanatory notes, Excel export from ShowVoc")
