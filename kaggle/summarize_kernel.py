@@ -4,7 +4,7 @@ Not part of the thesis method; see `nacebel_classifier.summarize.batch`. Same mo
 (Ollama `qwen2.5:7b-instruct`, Q4_K_M), prompt, settings and validation as on a local
 machine, with one Ollama server per GPU and several requests per server at once.
 
-Input: a private Kaggle dataset with `summarize_input.jsonl.gz` (from
+Input: a private Kaggle dataset with `summarize_input.jsonl(.gz)` (from
 `nacebel summarize-export`). Earlier result files (`summaries_*.jsonl`) attached as
 input are skipped, so a run that hit the session limit can be continued.
 Output: `/kaggle/working/summaries_<time>.jsonl`, loaded with `nacebel summarize-import`.
@@ -79,9 +79,9 @@ from nacebel_classifier.config import CONFIG
 from nacebel_classifier.summarize.batch import summarize_file
 from nacebel_classifier.summarize.runner import OllamaModel
 
-inputs = glob.glob("/kaggle/input/**/summarize_input.jsonl.gz", recursive=True)
+inputs = glob.glob("/kaggle/input/**/summarize_input.jsonl*", recursive=True)   # Kaggle may unpack .gz
 if len(inputs) != 1:
-    raise SystemExit(f"expected one summarize_input.jsonl.gz, found {inputs}")
+    raise SystemExit(f"expected one summarize_input.jsonl(.gz), found {inputs}")
 earlier = [Path(p) for p in glob.glob("/kaggle/input/**/summaries_*.jsonl", recursive=True)]
 output = Path(f"/kaggle/working/summaries_{time.strftime('%Y%m%d_%H%M')}.jsonl")
 models = [OllamaModel(CONFIG.summarize, host) for host in hosts]
