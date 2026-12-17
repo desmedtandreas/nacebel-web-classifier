@@ -48,6 +48,8 @@ sys.path.insert(0, "/tmp/repo/src")
 # 2. One Ollama server per GPU.
 gpus = [line for line in sh("nvidia-smi -L").splitlines() if line.startswith("GPU")]
 print("\n".join(gpus), flush=True)
+# The Ollama installer needs zstd to unpack its archive; the Kaggle image lacks it.
+sh("command -v zstd || (apt-get update -qq && apt-get install -y -qq zstd)")
 sh(f"curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION={OLLAMA_VERSION} sh")
 hosts = []
 for i in range(len(gpus)):
