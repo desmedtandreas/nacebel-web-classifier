@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Run the summarisation step on a free Kaggle GPU (see kaggle/summarize_kernel.py).
 #
-#   bash scripts/kaggle.sh dataset          export the input from data/kbo.db and upload it
-#                                           (with any results already downloaded, so a new
-#                                           run skips those companies)
+#   bash scripts/kaggle.sh dataset          export the companies without a summary and upload them
+#                                           (database: $NACEBEL_DB, default data/kbo.db)
 #   bash scripts/kaggle.sh run [LIMIT]      start the kernel; LIMIT = companies, for a trial
 #   bash scripts/kaggle.sh status           state of the last run
 #   bash scripts/kaggle.sh output           download results and log to data/kaggle/output/
@@ -17,6 +16,7 @@ cd "$(dirname "$0")/.."
 KAGGLE="uvx --quiet --python 3.12 --with six kaggle"   # the CLI misses its six dependency
 WORK=data/kaggle
 DATASET_SLUG=nacebel-summarize-input
+DB="${NACEBEL_DB:-data/kbo.db}"
 KERNEL_SLUG=nacebel-summarize
 
 user="${KAGGLE_USERNAME:-$($KAGGLE config view | sed -n 's/^- username: //p')}"
@@ -26,8 +26,7 @@ case "${1:-}" in
   dataset)
     mkdir -p "$WORK/dataset"
     rm -f "$WORK"/dataset/*.jsonl "$WORK"/dataset/*.jsonl.gz
-    uv run --frozen nacebel summarize-export "$WORK/dataset/summarize_input.jsonl.gz"
-    cp "$WORK"/output/summaries_*.jsonl "$WORK/dataset/" 2>/dev/null || true
+    uv run --frozen nacebel --db "$DB" summarize-export --only-pending "$WORK/dataset/summarize_input.jsonl.gz"
     cat > "$WORK/dataset/dataset-metadata.json" <<EOF
 {"title": "nacebel summarize input", "id": "$user/$DATASET_SLUG", "licenses": [{"name": "other"}]}
 EOF
