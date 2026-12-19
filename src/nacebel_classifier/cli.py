@@ -141,6 +141,43 @@ def _cmd_eval(args: argparse.Namespace) -> None:
             print(report)
 
 
+def _cmd_cc_domains(args: argparse.Namespace) -> None:
+    from nacebel_classifier.commoncrawl.domains import build
+
+    with sqlite3.connect(args.db) as conn:
+        n = build(conn, CONFIG.commoncrawl)
+    print(f"{n:,} .{CONFIG.commoncrawl.tld} domains from {', '.join(CONFIG.commoncrawl.crawls)}")
+
+
+def _cmd_cc_crawl(args: argparse.Namespace) -> None:
+    from nacebel_classifier.commoncrawl.crawl import run
+
+    run(args.db, CONFIG.commoncrawl, CONFIG.linking.user_agent, fallback=args.fallback, limit=args.limit)
+
+
+def _cmd_cc_match(args: argparse.Namespace) -> None:
+    from nacebel_classifier.commoncrawl.match import run
+
+    stats = run(args.db, CONFIG.commoncrawl, use_kbo_contact=not args.eval)
+    for (status, tier), n in sorted(stats.items(), key=lambda kv: -kv[1]):
+        print(f"  {status:<18} {tier or '-':<2} {n:>8,}")
+
+
+def _cmd_cc_link(args: argparse.Namespace) -> None:
+    from nacebel_classifier.commoncrawl.link import promote
+
+    with sqlite3.connect(args.db) as conn:
+        counts = promote(conn, CONFIG.commoncrawl, CONFIG.register)
+    print(f"new links (pass 3): {sum(counts.values()):,}  " + "  ".join(f"{t}: {n:,}" for t, n in sorted(counts.items())))
+
+
+def _cmd_cc_evaluate(args: argparse.Namespace) -> None:
+    from nacebel_classifier.commoncrawl.evaluate import evaluate, report
+
+    with sqlite3.connect(args.db) as conn:
+        print(report(evaluate(conn)))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nacebel", description=__doc__)
     parser.add_argument("--db", default=str(CONFIG.register.db_path), help="KBO SQLite database")
@@ -197,6 +234,26 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--assessor", default="assessor_1", help="name for imported judgements")
     p.add_argument("--ollama-host", help="Ollama address for 'summarize'")
     p.set_defaults(func=_cmd_eval)
+
+    # optional extension, not part of the thesis; needs the 'cc' extra
+    p = sub.add_parser("cc-domains", help="extension: .be domains seen by CommonCrawl")
+    p.set_defaults(func=_cmd_cc_domains)
+
+    p = sub.add_parser("cc-crawl", help="extension: crawl the CommonCrawl domains live (resumable)")
+    p.add_argument("--fallback", action="store_true", help="retry failed or thin sites from the CommonCrawl archive")
+    p.add_argument("--limit", type=int, help="crawl at most this many domains (for trial runs)")
+    p.set_defaults(func=_cmd_cc_crawl)
+
+    p = sub.add_parser("cc-match", help="extension: match crawled sites to enterprises (tiers A/B)")
+    p.add_argument("--eval", action="store_true",
+                   help="without the KBO contact fields as a signal, into cc_eval_* (for cc-evaluate)")
+    p.set_defaults(func=_cmd_cc_match)
+
+    p = sub.add_parser("cc-link", help="extension: add new links for legal persons as pass 3")
+    p.set_defaults(func=_cmd_cc_link)
+
+    p = sub.add_parser("cc-evaluate", help="extension: precision against the KBO WEB field")
+    p.set_defaults(func=_cmd_cc_evaluate)
 
     return parser
 

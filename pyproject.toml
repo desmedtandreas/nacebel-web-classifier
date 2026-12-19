@@ -27,6 +27,14 @@ llm = ["ollama"]
 embed = ["torch", "transformers"]
 all = ["ollama", "torch", "transformers"]
 dev = ["pytest", "ruff"]
+cc = [
+    "duckdb>=2.0.1",
+    "httpx>=0.29.0",
+    "rapidfuzz>=4.0.1",
+    "selectolax>=1.0.2",
+    "warcio>=1.8.2",
+    "zstandard>=0.26.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

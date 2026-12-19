@@ -117,6 +117,47 @@ class EvaluateConfig:
     alpha: float = 0.05                       # McNemar
 
 
+# --- Extension: CommonCrawl linking (not part of the UA thesis) -----------------
+# Optional. Starts from the .be domains CommonCrawl has seen, crawls each site live and
+# links it to an enterprise through the enterprise number it shows (legally required on
+# Belgian business websites). New links go into link_confirmation as pass 3, so
+# extraction and summarisation pick them up unchanged. Ported from an earlier,
+# separate experiment; none of these values come from the thesis.
+@dataclass(frozen=True)
+class CommonCrawlConfig:
+    crawls: tuple[str, ...] = ("CC-MAIN-2026-47", "CC-MAIN-2026-43", "CC-MAIN-2026-39")
+    tld: str = "be"
+    # Platforms, directories, social media and hosters: not one enterprise's website.
+    excluded_domains: tuple[str, ...] = (
+        "google.be", "youtube.be", "facebook.be", "2dehands.be", "2ememain.be", "immoweb.be",
+        "zimmo.be", "immovlan.be", "booking.be", "tripadvisor.be", "goldenpages.be",
+        "goudengids.be", "pagesdor.be", "yelp.be", "trustpilot.be", "seniorennet.be",
+        "skynet.be", "telenet.be", "proximus.be", "startpagina.be", "blogspot.be",
+        "wordpress.be", "wix.be", "one.be", "combell.be", "kbo.be", "companyweb.be",
+        "trendstop.be", "bizzy.be", "openthebox.be", "staatsbladmonitor.be",
+    )
+    # live crawl: homepage plus legal/contact/about pages linked from it
+    max_subpages: int = 5
+    max_subpages_per_kind: int = 2            # not five language versions of one privacy page
+    max_page_bytes: int = 3 * 1024 * 1024
+    max_text_chars: int = 200_000
+    domain_budget_s: float = 90.0
+    per_request_delay_s: float = 0.5          # between pages of one site
+    request_timeout_s: float = 15.0
+    connect_timeout_s: float = 10.0
+    live_concurrency: int = 100               # sites crawled side by side
+    fallback_concurrency: int = 2             # CommonCrawl archive: be gentle, it rate-limits
+    thin_text_chars: int = 300                # less text over all pages = 'thin'
+    min_free_disk_gb: float = 3.0             # the crawl stops (resumable) below this
+    parse_workers: int | None = None          # processes for HTML parsing; None = half the cores
+    # matching
+    supplier_domain_freq: int = 10            # number on more domains = web designer/hoster
+    platform_distinct_numbers: int = 15       # more valid numbers on one site = directory
+    # promotion to link_confirmation: legal persons only (natural persons are not stored)
+    enterprise_type: str = "2"
+    tiers: tuple[str, ...] = ("A", "B")
+
+
 @dataclass(frozen=True)
 class Config:
     register: RegisterConfig = field(default_factory=RegisterConfig)
@@ -126,6 +167,7 @@ class Config:
     embed: EmbedConfig = field(default_factory=EmbedConfig)
     classify: ClassifyConfig = field(default_factory=ClassifyConfig)
     evaluate: EvaluateConfig = field(default_factory=EvaluateConfig)
+    commoncrawl: CommonCrawlConfig = field(default_factory=CommonCrawlConfig)
 
 
 CONFIG = Config()

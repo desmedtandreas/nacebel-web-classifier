@@ -19,6 +19,7 @@ It is the artefact of the master's thesis *LLM-Driven System to Classify Belgian
 | Embeddings of summaries and NACEBEL anchors | `embed` | 5.5 |
 | Classification (top-k per level) | `classify` | 5.6 |
 | Evaluation (optional, reproduces Ch. 6) | `evaluate` | Ch. 6 |
+| Extension: links via CommonCrawl (optional) | `commoncrawl` | not in the thesis |
 
 All parameters are kept in `src/nacebel_classifier/config.py`, each one annotated with the thesis section that motivates it.
 
@@ -137,6 +138,33 @@ nacebel eval import --file data/sheet_assessor_1.xlsx --assessor assessor_1
 nacebel eval import --file data/sheet_assessor_2.xlsx --assessor assessor_2
 nacebel eval report --file data/eval_report.md
 ```
+
+### Extension: more links via CommonCrawl (optional)
+
+Not part of the thesis method; the thesis run is tagged `ua-thesis-original`. This extension starts from the other side: the `.be` domains that recent CommonCrawl crawls have seen. Each site is crawled live (homepage plus up to five legal, contact and about pages linked from it, robots.txt respected), with the CommonCrawl archive as fallback for sites that fail or are nearly empty. A site is linked to an enterprise through the enterprise number it shows, which Belgian business websites must publish, and corroborated by name, domain name, address, phone, e-mail or the KBO contact fields:
+
+| Tier | Rule |
+|---|---|
+| A | labelled valid number + at least one corroboration (two after a redirect to another domain); or the domain in one enterprise's KBO contact fields + two corroborations |
+| B | labelled number without corroboration, unlabelled number with corroboration, or the KBO contact field + one corroboration |
+
+Numbers found on many domains (web designers, hosters) and sites with many numbers (directories) are set aside. Natural persons are recognised so that a site is not misattributed, but their identity is not stored. `cc-link` adds tier A and B links for legal persons that have no link yet as pass 3 of `link_confirmation`, so `extract` and the summarisation pick them up unchanged.
+
+```
+uv sync --frozen --extra all --extra dev --extra cc
+cp data/kbo.db data/kbo_v2.db            # keep the thesis database as it is
+nacebel --db data/kbo_v2.db cc-domains   # domains from the crawls in config.py
+nacebel --db data/kbo_v2.db cc-crawl     # live, resumable (a few hours for ~290,000 domains)
+nacebel --db data/kbo_v2.db cc-crawl --fallback
+nacebel --db data/kbo_v2.db cc-match
+nacebel --db data/kbo_v2.db cc-match --eval && nacebel --db data/kbo_v2.db cc-evaluate
+nacebel --db data/kbo_v2.db cc-link
+nacebel --db data/kbo_v2.db extract
+```
+
+`cc-evaluate` measures precision against the domains the KBO WEB field gives for exactly one legal person, with that field switched off as a signal.
+
+A run in December 2026 (KBO extract 533; crawls CC-MAIN-2026-39, -43 and -47) covered 291,467 domains and added 55,604 links for legal persons without one, in addition to the 71,996 from the thesis method. Precision against the WEB field: tier A 94.9 % (7,739 domains), tier B 78.3 % (203 domains).
 
 ## Tests
 
